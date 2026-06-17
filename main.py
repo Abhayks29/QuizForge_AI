@@ -52,6 +52,22 @@ FONT_BTN   = ("Helvetica", 13, "bold")
 FONT_LABEL = ("Helvetica", 11)
 FONT_Q     = ("Helvetica", 12, "bold")
 FONT_OPT   = ("Helvetica", 11)
+FONT_GRADE = ("Helvetica", 72, "bold")
+FONT_SCORE = ("Helvetica", 22, "bold")
+
+
+def get_grade(percent):
+    """Return grade letter and motivational message based on percentage."""
+    if percent >= 90:
+        return "A", "Excellent! You nailed it!", GREEN
+    elif percent >= 80:
+        return "B", "Great job! Almost perfect!", GREEN
+    elif percent >= 70:
+        return "C", "Good work! Keep it up!", GOLD
+    elif percent >= 60:
+        return "D", "Not bad! A bit more practice!", GOLD
+    else:
+        return "F", "Don't give up! Try again!", RED
 
 
 # ── Main App ───────────────────────────────────────────────
@@ -173,7 +189,6 @@ class QuizApp(tk.Tk):
 
         canvas.create_window((0, 0), window=self.scroll_frame, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
-
         canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
@@ -202,7 +217,7 @@ class QuizApp(tk.Tk):
                   activebackground="#c73652", relief="flat", bd=0, pady=10,
                   command=self.submit_quiz).pack(fill="x", padx=20, pady=10)
 
-    # ── SUBMIT: check answers then show feedback ───────────
+    # ── SUBMIT ─────────────────────────────────────────────
     def submit_quiz(self):
         self.user_answers = [var.get() for var in self.answer_vars]
 
@@ -216,7 +231,58 @@ class QuizApp(tk.Tk):
             1 for i, q in enumerate(self.questions)
             if self.user_answers[i] == q["answer"]
         )
-        self.show_feedback()
+        self.show_results()
+
+    # ── RESULTS SCREEN ─────────────────────────────────────
+    def show_results(self):
+        self.clear_screen()
+
+        total   = len(self.questions)
+        percent = int((self.score / total) * 100)
+        grade, message, grade_color = get_grade(percent)
+
+        # Big grade letter
+        tk.Label(self, text=grade,
+                 font=FONT_GRADE, bg=BG, fg=grade_color).pack(pady=(40, 0))
+
+        # Score
+        tk.Label(self, text=f"{self.score} / {total} correct  ({percent}%)",
+                 font=FONT_SCORE, bg=BG, fg=TEXT).pack(pady=(5, 5))
+
+        # Motivational message
+        tk.Label(self, text=message,
+                 font=FONT_SUB, bg=BG, fg=grade_color).pack(pady=(0, 5))
+
+        # Topic
+        tk.Label(self, text=f"Topic: {self.topic}",
+                 font=("Helvetica", 10), bg=BG, fg=SUBTEXT).pack(pady=(0, 30))
+
+        # ── Buttons ──
+        btn_frame = tk.Frame(self, bg=BG)
+        btn_frame.pack(padx=60, fill="x")
+
+        # Review answers button
+        tk.Button(btn_frame, text="Review Answers",
+                  font=FONT_BTN, bg=CARD, fg=TEXT,
+                  activebackground="#0f3460", relief="flat", bd=0, pady=10,
+                  command=self.show_feedback).pack(fill="x", pady=(0, 10))
+
+        # Retry same topic button
+        tk.Button(btn_frame, text="Retry Same Topic",
+                  font=FONT_BTN, bg=ACCENT, fg=TEXT,
+                  activebackground="#c73652", relief="flat", bd=0, pady=10,
+                  command=self.retry_quiz).pack(fill="x", pady=(0, 10))
+
+        # New topic button
+        tk.Button(btn_frame, text="New Topic",
+                  font=FONT_BTN, bg=CARD, fg=TEXT,
+                  activebackground="#0f3460", relief="flat", bd=0, pady=10,
+                  command=self.show_home).pack(fill="x")
+
+    def retry_quiz(self):
+        """Regenerate a fresh quiz on the same topic."""
+        self.show_loading()
+        self.after(100, self.fetch_and_show_quiz)
 
     # ── FEEDBACK SCREEN ────────────────────────────────────
     def show_feedback(self):
@@ -227,7 +293,6 @@ class QuizApp(tk.Tk):
         tk.Label(self, text="Review your answers below",
                  font=FONT_SUB, bg=BG, fg=SUBTEXT).pack(pady=(0, 8))
 
-        # Scrollable area
         container = tk.Frame(self, bg=BG)
         container.pack(fill="both", expand=True, padx=20)
 
@@ -252,21 +317,17 @@ class QuizApp(tk.Tk):
             card = tk.Frame(scroll_frame, bg=CARD, padx=15, pady=12)
             card.pack(fill="x", pady=6)
 
-            # Question with green tick or red cross
-            mark = "✔" if is_correct else "✘"
+            mark       = "✔" if is_correct else "✘"
             mark_color = GREEN if is_correct else RED
             tk.Label(card, text=f"{mark}  Q{i+1}. {q['question']}",
                      font=FONT_Q, bg=CARD, fg=mark_color,
                      wraplength=560, justify="left").pack(anchor="w")
 
-            # Show each option with colour coding
             for opt in q["options"]:
                 if opt == correct_ans:
-                    # Always highlight the correct answer green
                     fg_color = GREEN
                     prefix   = "✔ "
                 elif opt == user_ans and not is_correct:
-                    # Highlight the wrong choice the user picked in red
                     fg_color = RED
                     prefix   = "✘ "
                 else:
@@ -276,21 +337,15 @@ class QuizApp(tk.Tk):
                 tk.Label(card, text=f"{prefix}{opt}",
                          font=FONT_OPT, bg=CARD, fg=fg_color).pack(anchor="w", pady=1)
 
-            # Explanation in gold
             tk.Label(card, text=f"💡 {q['explanation']}",
                      font=("Helvetica", 10, "italic"),
                      bg=CARD, fg=GOLD,
                      wraplength=560, justify="left").pack(anchor="w", pady=(8, 0))
 
-        # Bottom buttons
-        btn_frame = tk.Frame(self, bg=BG)
-        btn_frame.pack(fill="x", padx=20, pady=10)
-
-        tk.Button(btn_frame, text="Try Another Quiz",
-                  font=FONT_BTN, bg=ACCENT, fg=TEXT,
-                  activebackground="#c73652", relief="flat", bd=0, pady=8,
-                  command=self.show_home).pack(side="left", expand=True,
-                                               fill="x", padx=(0, 5))
+        tk.Button(self, text="← Back to Results",
+                  font=FONT_BTN, bg=CARD, fg=TEXT,
+                  activebackground="#0f3460", relief="flat", bd=0, pady=8,
+                  command=self.show_results).pack(fill="x", padx=20, pady=10)
 
     # ── Utility ────────────────────────────────────────────
     def clear_screen(self):
